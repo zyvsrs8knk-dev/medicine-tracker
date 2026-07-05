@@ -1,0 +1,199 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medicine Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .panel {
+      width: 50%;
+      height: 100vh;
+      padding: 20px;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      text-align: center;
+    }
+
+    .acetaminophen { background: #c62828; }
+    .ibuprofen { background: #ef6c00; }
+
+    h1 {
+      font-size: clamp(20px, 4vw, 38px);
+      margin: 10px 0 30px;
+      white-space: nowrap;
+    }
+
+    .label {
+      font-size: clamp(16px, 3vw, 24px);
+      font-weight: 700;
+      opacity: 0.9;
+    }
+
+    .next {
+      font-size: clamp(34px, 8vw, 72px);
+      font-weight: 900;
+      margin: 8px 0;
+    }
+
+    .status {
+      font-size: clamp(14px, 2.8vw, 22px);
+      font-weight: 700;
+      min-height: 32px;
+    }
+
+    button {
+      margin: 24px auto;
+      width: 100%;
+      max-width: 420px;
+      padding: 28px 10px;
+      font-size: clamp(24px, 5vw, 44px);
+      font-weight: 900;
+      border: none;
+      border-radius: 24px;
+      background: white;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .acetaminophen button { color: #c62828; }
+    .ibuprofen button { color: #ef6c00; }
+
+    h2 {
+      font-size: clamp(18px, 3vw, 28px);
+      margin: 10px 0;
+    }
+
+    .history {
+      flex: 1;
+      overflow-y: auto;
+      text-align: left;
+      font-size: clamp(15px, 2.5vw, 22px);
+      font-weight: 600;
+      line-height: 1.7;
+      padding-bottom: 20px;
+    }
+
+    .empty {
+      text-align: center;
+      opacity: 0.85;
+    }
+
+    .dose {
+      border-bottom: 1px solid rgba(255,255,255,0.35);
+      padding: 8px 0;
+    }
+  </style>
+</head>
+
+<body>
+  <section class="panel acetaminophen">
+    <h1>Acetaminophen</h1>
+    <div class="label">Next Dose</div>
+    <div id="acetaminophen-next" class="next">--:--</div>
+    <div id="acetaminophen-status" class="status">No dose logged</div>
+    <button onclick="logDose('acetaminophen')">GIVEN</button>
+    <h2>Past Doses</h2>
+    <div id="acetaminophen-history" class="history"></div>
+  </section>
+
+  <section class="panel ibuprofen">
+    <h1>Ibuprofen</h1>
+    <div class="label">Next Dose</div>
+    <div id="ibuprofen-next" class="next">--:--</div>
+    <div id="ibuprofen-status" class="status">No dose logged</div>
+    <button onclick="logDose('ibuprofen')">GIVEN</button>
+    <h2>Past Doses</h2>
+    <div id="ibuprofen-history" class="history"></div>
+  </section>
+
+  <script>
+    const MEDS = ["acetaminophen", "ibuprofen"];
+    const SIX_HOURS = 6 * 60 * 60 * 1000;
+
+    function getDoses(med) {
+      return JSON.parse(localStorage.getItem(med) || "[]");
+    }
+
+    function saveDoses(med, doses) {
+      localStorage.setItem(med, JSON.stringify(doses));
+    }
+
+    function logDose(med) {
+      const doses = getDoses(med);
+      doses.unshift(new Date().toISOString());
+      saveDoses(med, doses);
+      renderMed(med);
+    }
+
+    function formatTime(date) {
+      return date.toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit"
+      });
+    }
+
+    function formatDateTime(date) {
+      return date.toLocaleString([], {
+        weekday: "short",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      });
+    }
+
+    function renderMed(med) {
+      const doses = getDoses(med);
+      const nextEl = document.getElementById(`${med}-next`);
+      const statusEl = document.getElementById(`${med}-status`);
+      const historyEl = document.getElementById(`${med}-history`);
+
+      historyEl.innerHTML = "";
+
+      if (doses.length === 0) {
+        nextEl.textContent = "--:--";
+        statusEl.textContent = "No dose logged";
+        historyEl.innerHTML = `<div class="empty">No doses yet</div>`;
+        return;
+      }
+
+      const lastDose = new Date(doses[0]);
+      const nextDose = new Date(lastDose.getTime() + SIX_HOURS);
+      nextEl.textContent = formatTime(nextDose);
+
+      const remaining = nextDose - new Date();
+
+      if (remaining <= 0) {
+        statusEl.textContent = "Available now";
+      } else {
+        const hours = Math.floor(remaining / (60 * 60 * 1000));
+        const minutes = Math.ceil((remaining % (60 * 60 * 1000)) / (60 * 1000));
+        statusEl.textContent = hours > 0
+          ? `${hours} hr ${minutes} min remaining`
+          : `${minutes} min remaining`;
+      }
+
+      doses.forEach(dose => {
+        const row = document.createElement("div");
+        row.className = "dose";
+        row.textContent = formatDateTime(new Date(dose));
+        historyEl.appendChild(row);
+      });
+    }
+
+    MEDS.forEach(renderMed);
+    setInterval(() => MEDS.forEach(renderMed), 30000);
+  </script>
+</body>
+</html>
